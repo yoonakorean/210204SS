@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>0-7 單字聽力測驗</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>2-4 句子跟讀挑戰</title>
   <style>
     body {
       font-family: sans-serif;
@@ -26,421 +26,221 @@
       font-size: 18px;
       margin-bottom: 10px;
     }
-    #timer {
-      font-size: 18px;
-      color: #c00;
-      margin-bottom: 20px;
+    #question-selector {
+      margin: 20px 0;
     }
+
+    /* 統一按鈕大小 */
     button {
-      margin: 10px auto;
       padding: 10px 20px;
       font-size: 16px;
-      display: block;
-      width: 100%;
-      max-width: 400px;
-      background-color: #f0f0f0;
+      border-radius: 8px;
       border: 1px solid #ccc;
-      border-radius: 6px;
+      background-color: #f0f0f0;
       cursor: pointer;
+      transition: background-color 0.3s;
     }
-    button:hover { background-color: #e9e9e9; }
-    button:disabled { background-color: #ddd; cursor: not-allowed; }
-    .choice-btn {
-      text-align: center;
-      box-sizing: border-box;
+    button:hover {
+      background-color: #4a90e2;
+      color: #fff;
     }
-    .hidden { display: none; }
-    #nickname {
-      padding: 8px;
-      font-size: 16px;
-      width: 80%;
-      max-width: 300px;
-      margin-top: 10px;
-      margin-left: auto;
-      margin-right: auto;
-      text-align: center;
-      display: block;
+
+    /* 題目選擇按鈕 */
+    .selector-btn {
+      width: 40px;
+      height: 40px;
+      margin: 5px;
+      padding: 0;
+      border-radius: 50%;
+    }
+
+    .hidden {
+      visibility: hidden;
     }
     audio {
       width: 100%;
       max-width: 500px;
-      margin: 20px 0;
+      margin: 0 auto;
+      display: block;
     }
-    .note {
+
+    /* 備註字體大小 */
+    .note,
+    .practice-hint,
+    .pro-mode-hint {
       font-size: 14px;
       color: #888;
-      margin: 2px 0;
+      margin: 5px 0;
     }
-    #feedback {
-      margin-top: 10px;
-      font-size: 18px;
+
+    /* 題目與關鍵字 */
+    .question-text {
+      font-size: 20px;
+      margin-bottom: 10px;
+      font-weight: bold; /* 題目粗體 */
     }
-    #mode-select {
+    .keywords {
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+
+    #question-controls {
       margin-top: 20px;
+    }
+
+    /* 分成三行，按鈕水平排列 */
+    .audio-player-container,
+    .user-audio-container {
+      margin: 10px 0;
+    }
+
+    .record-btns {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    /* 高手模式提示置中位置 */
+    .pro-mode-hint {
+      margin: 15px 0 20px 0;
     }
   </style>
 </head>
 <body>
-  <script>
-    var password = prompt("請輸入密碼才能進入此網站：");
-    if (password !== "1231") {
-      alert("密碼錯誤，無法進入！");
-      window.location.href = "https://www.google.com";
-    }
-  </script>
+  <img id="logo" src="logo.png" alt="Logo">
+  <div id="game-title">2-4 句子跟讀挑戰</div>
+  <div id="question-number">第 <span id="current-number">1</span> 題 / 共 10 題</div>
+  <div id="question-selector"><strong>題目選擇：</strong></div>
 
-  <div id="mode-select">
-    <h2>請選擇模式</h2>
-    <button onclick="startGame('practice')">練習模式（無時間限制）</button>
-    <button onclick="startGame('test')">挑戰模式（限時）</button>
-    <p style="font-size:14px; color:#555; margin-top:10px;">兩種模式皆可重複練習～</p>
-  </div>
+  <div id="question-text" class="question-text"></div>
 
-  <div id="game-container" class="hidden">
-    <img src="logo.png" alt="Logo" id="logo" />
-    <div id="game-title">0-7 單字聽力測驗</div>
-    <p id="question-number">第 1 題 / 共 20 題</p>
-    <p id="timer">剩餘時間：-- 秒</p>
+  <div class="practice-hint">進階練習：看著關鍵字，試著說出句子</div>
+  <div id="keywords" class="keywords"></div>
 
-    <audio id="audio" controls></audio>
-    <div id="choices"></div>
-    <div id="feedback"></div>
-    <button id="next-btn" disabled>下一題</button>
+  <button id="toggle-pro-mode">高手模式</button>
+  <div class="pro-mode-hint">進入高手模式後 題目與關鍵字都會隱藏</div>
 
-    <div id="result" class="hidden">
-      <h2>🎯 測驗完成！</h2>
-      <p id="score-text"></p>
-      <p id="pass-fail"></p>
+  <div id="question-controls">
+    <div class="audio-player-container">
+      <audio id="audio-player" controls></audio>
+    </div>
 
-      <input type="text" id="nickname" placeholder="請輸入姓名＋生日( 範例：王小明0828 )" />
-      <p class="note" id="example-note">姓名＋生日 範例：王小明0828</p>
-      <p class="note" id="submit-note">請回傳合格成績</p>
-      <p class="note" id="practice-message" style="display:none; color:#007700; font-weight:bold; margin-top:15px;"></p>
+    <div class="record-btns">
+      <button id="start-btn">開始錄音</button>
+      <button id="stop-btn" disabled>停止錄音</button>
+    </div>
 
-      <p id="submit-time" class="note"></p>
-
-      <br />
-      <button id="submit-btn" onclick="submitToGoogle()">提交成績</button>
-      <!-- 下載成績按鈕已移除 -->
-      <button id="restart-btn">重新開始</button>
-      <button onclick="goBackToModeSelect()">回到模式選擇</button>
+    <div class="user-audio-container">
+      <audio id="user-audio" controls class="hidden"></audio>
     </div>
   </div>
 
-  <script>
-    const gameTitle = "0-7 單字聽力測驗";
+  <!-- 引入 recorder.js -->
+  <script src="recorder.js"></script>
 
+  <script>
     const questions = [
-  { "word": "소포", "korean": "包裹", "audio": "audio/000701W.mp3", "choices": ["소포", "소보", "소코"] },
-  { "word": "시소", "korean": "蹺蹺板", "audio": "audio/000702W.mp3", "choices": ["시소", "시수", "씨소"] },
-  { "word": "호수", "korean": "湖", "audio": "audio/000703W.mp3", "choices": ["호수", "호주", "호시"] },
-  { "word": "마스크", "korean": "口罩", "audio": "audio/000704W.mp3", "choices": ["마스크", "마쓰크", "마시크"] },
-  { "word": "씨", "korean": "種子", "audio": "audio/000705W.mp3", "choices": ["씨", "시", "찌"] },
-  { "word": "비싸요", "korean": "很貴", "audio": "audio/000706W.mp3", "choices": ["비싸요", "비사요", "비싸오"] },
-  { "word": "쓰기", "korean": "寫作", "audio": "audio/000707W.mp3", "choices": ["쓰기", "쑤기", "스기"] },
-  { "word": "쏘가리", "korean": "鱖魚", "audio": "audio/000708W.mp3", "choices": ["쏘가리", "쏘기리", "쏘다리"] },
-  { "word": "저기", "korean": "那裡", "audio": "audio/000709W.mp3", "choices": ["저기", "조기", "적이"] },
-  { "word": "사자", "korean": "獅子", "audio": "audio/000710W.mp3", "choices": ["사자", "자사", "샤자"] },
-  { "word": "지도", "korean": "地圖", "audio": "audio/000711W.mp3", "choices": ["지도", "지두", "치도"] },
-  { "word": "바지", "korean": "褲子", "audio": "audio/000712W.mp3", "choices": ["바지", "파지", "빠지"] },
-  { "word": "처리", "korean": "處理", "audio": "audio/000713W.mp3", "choices": ["처리", "초리", "처니"] },
-  { "word": "마차", "korean": "馬車", "audio": "audio/000714W.mp3", "choices": ["마차", "마자", "마커"] },
-  { "word": "치료", "korean": "治療", "audio": "audio/000715W.mp3", "choices": ["치료", "지료", "치로"] },
-  { "word": "후추", "korean": "胡椒", "audio": "audio/000716W.mp3", "choices": ["후추", "호추", "후주"] },
-  { "word": "짜요", "korean": "鹹", "audio": "audio/000717W.mp3", "choices": ["짜요", "쨔요", "자요"] },
-  { "word": "쭈꾸미", "korean": "小章魚", "audio": "audio/000718W.mp3", "choices": ["쭈꾸미", "쭈쿠미", "쭉꾸미"] },
-  { "word": "찌다", "korean": "蒸", "audio": "audio/000719W.mp3", "choices": ["찌다", "치다", "찌따"] },
-  { "word": "짜리", "korean": "面值", "audio": "audio/000720W.mp3", "choices": ["짜리", "짜니", "차리"] }
+      { audio: "audio/21020401S.mp3", text: "비가 오지 않으면 내일 등산하러 갈 거예요.", keywords: "비, 오다, 내일, 등산, 가다" },
+      { audio: "audio/21020402S.mp3", text: "운동이 힘들지만 다이어트하고 있어서 쉬지 않고 계속할 거예요.", keywords: "운동, 힘들다, 다이어트, 쉬다, 계속하다" },
+      { audio: "audio/21020403S.mp3", text: "한국 음식이 맵지 않아서 친구와 자주 먹어요.", keywords: "한국 음식, 맵다, 친구, 자주, 먹다" },
+      { audio: "audio/21020404S.mp3", text: "피곤하지만 잠이 오지 않아서 영화를 보고 있어요.", keywords: "피곤하다, 잠, 오다, 영화, 보다" },
+      { audio: "audio/21020405S.mp3", text: "날씨가 춥지 않았지만 바람이 많이 불었어요.", keywords: "날씨, 춥다, 바람, 많이, 불다" },
+      { audio: "audio/21020406S.mp3", text: "아직 숙제를 끝내지 않아서 놀 수 없어요.", keywords: "숙제, 끝내다, 놀다, 없다" },
+      { audio: "audio/21020407S.mp3", text: "저는 노래를 잘하지 않지만 노래방에서 부르는 걸 좋아해요.", keywords: "노래, 잘하다, 노래방, 부르다, 좋아하다" },
+      { audio: "audio/21020408S.mp3", text: "혼자 있는 걸 싫어하지 않지만 친구들과 노는 걸 더 좋아해요.", keywords: "혼자, 싫어하다, 친구, 놀다, 좋아하다" },
+      { audio: "audio/21020409S.mp3", text: "운동을 자주 하지 않아서 체력이 많이 떨어졌어요.", keywords: "운동, 자주, 체력, 많이, 떨어지다" },
+      { audio: "audio/21020410S.mp3", text: "여자 친구가 한 말을 듣지 않아서 싸웠어요.", keywords: "여자 친구, 말, 듣다, 싸우다" }
     ];
 
-    let shuffledQuestions = [];
-    let current = 0;
-    let correct = 0;
-    let timerId;
-    let totalSeconds = 0;
-    let timeLeft = 0;
-    let timerStarted = false;
-    let answerLog = [];
-    let startTime = 0;
-    let endTime = 0;
-    let timeOver = false;
-    let mode = "";
+    let currentQuestion = 0;
+    let isProMode = false;
+    let recorder, audioContext, stream;
 
-    const audioEl = document.getElementById("audio");
-    const choicesDiv = document.getElementById("choices");
-    const feedback = document.getElementById("feedback");
-    const nextBtn = document.getElementById("next-btn");
-    const questionNum = document.getElementById("question-number");
-    const timerDisplay = document.getElementById("timer");
-    const submitBtn = document.getElementById("submit-btn");
-    const nicknameInput = document.getElementById("nickname");
-    const exampleNote = document.getElementById("example-note");
-    const submitNote = document.getElementById("submit-note");
-    const practiceMessage = document.getElementById("practice-message");
-    const restartBtn = document.getElementById("restart-btn");
+    const questionText = document.getElementById("question-text");
+    const keywordsDiv = document.getElementById("keywords");
+    const currentNumberSpan = document.getElementById("current-number");
+    const audioPlayer = document.getElementById("audio-player");
+    const userAudio = document.getElementById("user-audio");
+    const startBtn = document.getElementById("start-btn");
+    const stopBtn = document.getElementById("stop-btn");
+    const proModeBtn = document.getElementById("toggle-pro-mode");
 
-    function startGame(selectedMode) {
-      mode = selectedMode;
-      document.getElementById("mode-select").classList.add("hidden");
-      document.getElementById("game-container").classList.remove("hidden");
-      document.getElementById("result").classList.add("hidden");
+    function showQuestion() {
+      const q = questions[currentQuestion];
+      questionText.textContent = q.text;
+      keywordsDiv.textContent = `[${q.keywords}]`; // 關鍵字加中括號
+      currentNumberSpan.textContent = currentQuestion + 1;
+      audioPlayer.src = q.audio;
+      userAudio.classList.add("hidden");
+      userAudio.src = "";
 
-      current = 0;
-      correct = 0;
-      timerStarted = false;
-      answerLog = [];
-      timeOver = false;
-      clearInterval(timerId);
-
-      shuffledQuestions = [...questions].sort(() => 0.5 - Math.random());
-      totalSeconds = shuffledQuestions.length * 8;
-      timeLeft = totalSeconds;
-
-      audioEl.classList.remove("hidden");
-      choicesDiv.classList.remove("hidden");
-      nextBtn.classList.remove("hidden");
-      questionNum.classList.remove("hidden");
-      feedback.classList.remove("hidden");
-      timerDisplay.classList.remove("hidden");
-      document.getElementById("result").classList.add("hidden");
-      document.getElementById("submit-time").textContent = "";
-
-      if (mode === "practice") {
-        timerDisplay.textContent = "練習模式：無時間限制";
-        submitBtn.style.display = "none";
-      } else {
-        timerDisplay.textContent = `剩餘時間：${timeLeft} 秒`;
-        submitBtn.style.display = "block";
-      }
-
-      nicknameInput.value = "";
-      nicknameInput.style.display = mode === "practice" ? "none" : "block";
-      exampleNote.style.display = mode === "practice" ? "none" : "block";
-      submitNote.style.display = mode === "practice" ? "none" : "block";
-      practiceMessage.style.display = mode === "practice" ? "block" : "none";
-
-      startTime = Date.now();
-      loadQuestion();
+      questionText.style.visibility = isProMode ? "hidden" : "visible";
+      keywordsDiv.style.visibility = isProMode ? "hidden" : "visible";
     }
 
-    function startTimer() {
-      if (mode === "practice") return;
-      if (timerStarted) return;
-      timerStarted = true;
-      timerId = setInterval(() => {
-        timeLeft--;
-        if (timeLeft <= 0) {
-          clearInterval(timerId);
-          timeLeft = 0;
-          timeOver = true;
-          timerDisplay.textContent = "時間到！可以繼續作答，但成績將不合格";
-        } else {
-          timerDisplay.textContent = `剩餘時間：${timeLeft} 秒`;
-        }
-      }, 1000);
-    }
+    showQuestion();
 
-    function loadQuestion() {
-      nextBtn.disabled = true;
-      feedback.textContent = "";
-      if (!shuffledQuestions || shuffledQuestions.length === 0) {
-        choicesDiv.innerHTML = "<p>題目載入失敗</p>";
-        return;
-      }
-
-      questionNum.textContent = `第 ${current + 1} 題 / 共 ${shuffledQuestions.length} 題`;
-      const q = shuffledQuestions[current];
-      audioEl.src = q.audio;
-
-      choicesDiv.innerHTML = "";
-      q.choices.slice().sort(() => 0.5 - Math.random()).forEach((choice) => {
-        const btn = document.createElement("button");
-        btn.textContent = choice;
-        btn.className = "choice-btn";
-        btn.onclick = () => {
-          // 如果倒數沒開始，點選選項時啟動倒數
-          if (!timerStarted && mode === "test") {
-            startTimer();
-          }
-
-          const correctAnswer = q.word;
-          const selectedAnswer = choice;
-          const chinese = q.korean;
-
-          answerLog.push({
-            questionIndex: current + 1,
-            questionWord: q.word,
-            selectedAnswer,
-            correctAnswer,
-            isCorrect: selectedAnswer === correctAnswer
-          });
-
-          if (selectedAnswer === correctAnswer) {
-            correct++;
-            feedback.textContent = `✅ 正確！中文：${chinese}`;
-            feedback.style.color = "green";
-          } else {
-            feedback.textContent = `❌ 錯誤。正確答案是 "${correctAnswer}"（中文：${chinese}）`;
-            feedback.style.color = "red";
-          }
-
-          nextBtn.disabled = false;
-          document.querySelectorAll("#choices .choice-btn").forEach((b) => {
-            b.disabled = true;
-            if (b.textContent === correctAnswer) {
-              b.style.backgroundColor = "#8f8";
-            } else if (b.textContent === selectedAnswer) {
-              b.style.backgroundColor = "#f88";
-            }
-          });
-        };
-        choicesDiv.appendChild(btn);
-      });
-    }
-
-    nextBtn.onclick = () => {
-      current++;
-      if (current < shuffledQuestions.length) {
-        loadQuestion();
-      } else {
-        if (mode === "test") clearInterval(timerId);
-        showResult();
-      }
-    };
-
-    function showResult() {
-      audioEl.classList.add("hidden");
-      choicesDiv.classList.add("hidden");
-      nextBtn.classList.add("hidden");
-      questionNum.classList.add("hidden");
-      feedback.classList.add("hidden");
-      timerDisplay.classList.add("hidden");
-      document.getElementById("result").classList.remove("hidden");
-
-      endTime = Date.now();
-      const spentSeconds = Math.floor((endTime - startTime) / 1000);
-
-      const percent = Math.round((correct / shuffledQuestions.length) * 100);
-      document.getElementById("score-text").textContent = `你的分數是 ${percent}% (${correct} / ${shuffledQuestions.length})`;
-      const passFailText = document.getElementById("pass-fail");
-
-      if (mode === "practice") {
-        passFailText.textContent = "🔍 練習模式結束";
-
-        nicknameInput.style.display = "none";
-        exampleNote.style.display = "none";
-        submitNote.style.display = "none";
-
-        practiceMessage.style.display = "block";
-        practiceMessage.innerHTML = "可重複練習～<br>最後記得要去挑戰模式挑戰後回傳合格成績歐！！";
-
-        submitBtn.disabled = true;
-        document.getElementById("submit-time").textContent = `花費時間：${spentSeconds} 秒`;
-        return;
-      }
-
-      if (percent >= 80 && !timeOver) {
-        passFailText.textContent = "🎉 成績合格！可重新測驗";
-        submitBtn.disabled = false;
-      } else {
-        passFailText.textContent = timeOver ? "❌ 時間到 — 成績不合格" : "❌ 成績不合格，請重新測驗";
-        submitBtn.disabled = true;
-      }
-
-      document.getElementById("submit-time").textContent = `花費時間：${spentSeconds} 秒`;
-    }
-
-    function goBackToModeSelect() {
-      document.getElementById("result").classList.add("hidden");
-      document.getElementById("mode-select").classList.remove("hidden");
-      document.getElementById("game-container").classList.add("hidden");
-
-      current = 0;
-      correct = 0;
-      timeLeft = 0;
-      timerStarted = false;
-      clearInterval(timerId);
-      shuffledQuestions = [];
-      answerLog = [];
-      startTime = 0;
-      endTime = 0;
-      timeOver = false;
-
-      timerDisplay.classList.remove("hidden");
-    }
-
-    audioEl.addEventListener("play", () => {
-      if (!timerStarted && mode === "test") {
-        startTimer();
-      }
+    // 題目選擇按鈕
+    const selector = document.getElementById("question-selector");
+    questions.forEach((_, idx) => {
+      const btn = document.createElement("button");
+      btn.textContent = idx + 1;
+      btn.className = "selector-btn";
+      btn.onclick = () => {
+        stopRecordingIfNeeded();
+        currentQuestion = idx;
+        showQuestion();
+      };
+      selector.appendChild(btn);
     });
 
-    function submitToGoogle() {
-      const nickname = nicknameInput.value.trim();
-      if (!nickname) {
-        alert("請輸入暱稱");
-        return;
-      }
-
-      const score = Math.round((correct / shuffledQuestions.length) * 100);
-      const now = new Date();
-      const time = now.toLocaleString("zh-TW");
-      const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-      const weekday = weekdays[now.getDay()];
-
-      const answerLogText = answerLog.map(item => {
-        const status = item.isCorrect ? "正確" : "錯誤";
-        return `第${item.questionIndex}題 ${item.questionWord} 選擇 ${item.selectedAnswer} ${status}`;
-      }).join("\n");
-
-      const formURL = "https://docs.google.com/forms/d/e/1FAIpQLSd8KhDu_lq6g4aPzkLaNYUUVG9P0E9cRT1R2WVDIkkfFh7WxA/formResponse";
-      const formData = new FormData();
-      formData.append("entry.1082970818", nickname);
-      formData.append("entry.851626887", score);
-      formData.append("entry.498226528", time);
-      formData.append("entry.532888754", weekday);
-      formData.append("entry.1110600272", gameTitle);
-
-
-      fetch(formURL, { method: "POST", mode: "no-cors", body: formData })
-        .then(() => alert("成績已回傳！可重複挑戰。"))
-        .catch(() => alert("回傳失敗，請稍後再試。"));
-    }
-
-    restartBtn.onclick = () => {
-      clearInterval(timerId);
-      current = 0;
-      correct = 0;
-      timeLeft = mode === "test" ? shuffledQuestions.length * 8 : 0;
-      timerStarted = false;
-      timeOver = false;
-      answerLog = [];
-      startTime = Date.now();
-
-      document.getElementById("result").classList.add("hidden");
-      audioEl.classList.remove("hidden");
-      choicesDiv.classList.remove("hidden");
-      nextBtn.classList.remove("hidden");
-      questionNum.classList.remove("hidden");
-      feedback.classList.remove("hidden");
-      timerDisplay.classList.remove("hidden");
-
-      if (mode === "practice") {
-        timerDisplay.textContent = "練習模式：無時間限制";
-        submitBtn.style.display = "none";
-      } else {
-        timerDisplay.textContent = `剩餘時間：${timeLeft} 秒`;
-        submitBtn.style.display = "block";
-      }
-
-      nicknameInput.value = "";
-      nicknameInput.style.display = mode === "practice" ? "none" : "block";
-      exampleNote.style.display = mode === "practice" ? "none" : "block";
-      submitNote.style.display = mode === "practice" ? "none" : "block";
-      practiceMessage.style.display = mode === "practice" ? "block" : "none";
-
-      loadQuestion();
+    // 高手模式切換
+    proModeBtn.onclick = () => {
+      isProMode = !isProMode;
+      questionText.style.visibility = isProMode ? "hidden" : "visible";
+      keywordsDiv.style.visibility = isProMode ? "hidden" : "visible";
+      proModeBtn.textContent = isProMode ? "恢復題目顯示" : "高手模式";
     };
+
+    // 錄音開始
+    startBtn.onclick = async () => {
+      questionText.style.visibility = "hidden";
+
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const input = audioContext.createMediaStreamSource(stream);
+
+      recorder = new Recorder(input, { numChannels: 1 });
+      recorder.record();
+
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+    };
+
+    // 錄音停止
+    stopBtn.onclick = () => {
+      recorder.stop();
+      stream.getAudioTracks()[0].stop();
+
+      recorder.exportWAV(blob => {
+        userAudio.src = URL.createObjectURL(blob);
+        userAudio.classList.remove("hidden");
+      });
+
+      questionText.style.visibility = isProMode ? "hidden" : "visible";
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+    };
+
+    function stopRecordingIfNeeded() {
+      if (recorder && recorder.recording) {
+        recorder.stop();
+        stream.getAudioTracks()[0].stop();
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    }
   </script>
 </body>
 </html>
