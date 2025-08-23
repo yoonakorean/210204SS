@@ -1,145 +1,261 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="ko">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>2-4 句子跟讀挑戰</title>
 <style>
-  body { font-family: sans-serif; max-width: 600px; margin: auto; text-align: center; padding: 30px 15px; }
-  #logo { width: 150px; margin-bottom: 20px; }
-  .hidden { display: none; }
-  #progressContainer { width: 100%; background: #ddd; border-radius: 10px; margin: 15px 0; height: 20px; }
-  #progressBar { height: 100%; width: 0%; background: #4caf50; border-radius: 10px; }
-  button { margin: 8px; padding: 10px 20px; font-size: 16px; }
-  audio { margin-top: 10px; }
+body { font-family: sans-serif; max-width: 600px; margin: auto; text-align: center; padding: 30px 15px; }
+#logo { width: 150px; max-width: 80%; margin-bottom: 10px; }
+#game-title { font-size: 24px; font-weight: bold; margin-bottom: 10px; }
+#question-number { font-size: 18px; margin-bottom: 10px; }
+#question-selector { margin: 20px 0; }
+button { padding: 10px 20px; font-size: 16px; border-radius: 8px; border: 1px solid #ccc; background-color: #f0f0f0; cursor: pointer; transition: background-color 0.3s; }
+button:hover { background-color: #4a90e2; color: #fff; }
+.selector-btn { width: 40px; height: 40px; margin: 5px; padding: 0; border-radius: 50%; }
+.hidden { display: none; }
+audio { width: 100%; max-width: 500px; margin: 0 auto; display: block; }
+.question-text { font-size: 20px; margin-bottom: 10px; font-weight: bold; }
+.keywords { font-size: 20px; margin-bottom: 10px; }
+#question-controls { margin-top: 20px; }
+.record-btns { display: flex; justify-content: center; gap: 10px; margin: 10px 0; }
+#progress-container { margin-top: 15px; font-size: 16px; }
+#progress-bar { width: 100%; background-color: #eee; border-radius: 10px; overflow: hidden; height: 25px; margin-top: 5px; }
+#progress-fill { height: 100%; width: 0%; background-color: #4a90e2; text-align: center; color: #fff; line-height: 25px; font-weight: bold; transition: width 0.3s; }
 </style>
 </head>
 <body>
-  <img id="logo" src="https://i.imgur.com/k6hUwzK.png" alt="Logo"/>
-  <h2>2-4 句子跟讀挑戰</h2>
-  <input id="nicknameInput" placeholder="輸入暱稱" />
-  <p id="questionText">題目會顯示在這裡</p>
-  <button id="playBtn">播放範例音檔</button>
-  <button id="startBtn">開始錄音</button>
-  <button id="stopBtn" disabled>停止錄音</button>
-  <br/>
-  <audio id="audioPlayer" controls></audio>
-  <audio id="userAudio" controls class="hidden"></audio>
-  <div id="progressContainer"><div id="progressBar"></div></div>
-  <p id="progressText">完成度: 0%</p>
+<img id="logo" src="logo.png" alt="Logo">
+<div id="game-title">2-4 句子跟讀挑戰</div>
 
+<div id="nickname-container">
+  <div style="font-size:20px; font-weight:bold; margin-bottom:10px;">歡迎挑戰者到來</div>
+  <div style="margin-bottom:10px;">請輸入您的姓名</div>
+  <input type="text" id="nickname-input" placeholder="您的名字" style="padding:5px 10px; font-size:16px; width:80%; max-width:300px; margin-bottom:15px;">
+  <br>
+  <button id="start-game-btn">開始挑戰</button>
+
+  <div id="prev-progress" class="hidden" style="margin-top:15px;">
+    <div>先前進度：</div>
+    <div>已完成題目：<span id="prev-completed-list">無</span></div>
+    <div id="prev-progress-bar">
+      <div id="prev-progress-fill"></div>
+    </div>
+  </div>
+</div>
+
+<div id="game-container" class="hidden">
+  <div id="question-number">第 <span id="current-number">1</span> 題 / 共 10 題</div>
+  <div id="question-selector"><strong>題目選擇：</strong></div>
+  <div id="question-text" class="question-text"></div>
+  <div class="practice-hint">進階練習：看著關鍵字，試著說出句子</div>
+  <div id="keywords" class="keywords"></div>
+  <button id="toggle-pro-mode">高手模式</button>
+  <div class="pro-mode-hint">進入高手模式後 題目與關鍵字都會隱藏</div>
+  <div id="question-controls">
+    <div class="audio-player-container">
+      <audio id="audio-player" controls></audio>
+    </div>
+    <div class="record-btns">
+      <button id="start-btn">開始錄音</button>
+      <button id="stop-btn" disabled>停止錄音</button>
+    </div>
+    <div class="user-audio-container">
+      <audio id="user-audio" controls class="hidden"></audio>
+    </div>
+  </div>
+  <div id="progress-container">
+    已完成題目：<span id="completed-list">無</span>
+    <div id="progress-bar">
+      <div id="progress-fill">0%</div>
+    </div>
+  </div>
+</div>
+
+<script src="recorder.js"></script>
 <script>
-// 題目資料（只顯示關鍵字，不顯示完整題目）
 const questions = [
   { audio: "audio/21020401S.mp3", text: "비가 오지 않으면 내일 등산하러 갈 거예요.", keywords: "비, 오다, 내일, 등산, 가다" },
-  { audio: "audio/21020402S.mp3", text: "운동을 하면 건강해질 수 있어요.", keywords: "운동, 건강하다" }
+  { audio: "audio/21020402S.mp3", text: "운동이 힘들지만 다이어트하고 있어서 쉬지 않고 계속할 거예요.", keywords: "운동, 힘들다, 다이어트, 쉬다, 계속하다" },
+  { audio: "audio/21020403S.mp3", text: "한국 음식이 맵지 않아서 친구와 자주 먹어요.", keywords: "한국 음식, 맵다, 친구, 자주, 먹다" },
+  { audio: "audio/21020404S.mp3", text: "피곤하지만 잠이 오지 않아서 영화를 보고 있어요.", keywords: "피곤하다, 잠, 오다, 영화, 보다" },
+  { audio: "audio/21020405S.mp3", text: "날씨가 춥지 않았지만 바람이 많이 불었어요.", keywords: "날씨, 춥다, 바람, 많이, 불다" },
+  { audio: "audio/21020406S.mp3", text: "아직 숙제를 끝내지 않아서 놀 수 없어요.", keywords: "숙제, 끝내다, 놀다, 없다" },
+  { audio: "audio/21020407S.mp3", text: "저는 노래를 잘하지 않지만 노래방에서 부르는 걸 좋아해요.", keywords: "노래, 잘하다, 노래방, 부르다, 좋아하다" },
+  { audio: "audio/21020408S.mp3", text: "혼자 있는 걸 싫어하지 않지만 친구들과 노는 걸 더 좋아해요.", keywords: "혼자, 싫어하다, 친구, 놀다, 좋아하다" },
+  { audio: "audio/21020409S.mp3", text: "운동을 자주 하지 않아서 체력이 많이 떨어졌어요.", keywords: "운동, 자주, 체력, 많이, 떨어지다" },
+  { audio: "audio/21020410S.mp3", text: "여자 친구가 한 말을 듣지 않아서 싸웠어요.", keywords: "여자 친구, 말, 듣다, 싸우다" }
 ];
+
 let currentQuestion = 0;
-let completedQuestions = [];
+let isProMode = false;
+let recorder, audioContext, stream;
 let startTime = Date.now();
-const nicknameInput = document.getElementById("nicknameInput");
-const questionText = document.getElementById("questionText");
-const playBtn = document.getElementById("playBtn");
-const startBtn = document.getElementById("startBtn");
-const stopBtn = document.getElementById("stopBtn");
-const audioPlayer = document.getElementById("audioPlayer");
-const userAudio = document.getElementById("userAudio");
-const progressBar = document.getElementById("progressBar");
-const progressText = document.getElementById("progressText");
+let completedQuestions = [];
 
-// ---- 相似度計算 ----
-function similarity(s1, s2) {
-  if (!s1 || !s2) return 0;
-  s1 = s1.toLowerCase();
-  s2 = s2.toLowerCase();
-  const longer = s1.length > s2.length ? s1 : s2;
-  const shorter = s1.length > s2.length ? s2 : s1;
-  const longerLength = longer.length;
-  if (longerLength === 0) return 1.0;
-  return (longerLength - editDistance(longer, shorter)) / parseFloat(longerLength);
-}
-function editDistance(s1, s2) {
-  s1 = s1.toLowerCase();
-  s2 = s2.toLowerCase();
-  const costs = [];
-  for (let i = 0; i <= s1.length; i++) {
-    let lastValue = i;
-    for (let j = 0; j <= s2.length; j++) {
-      if (i === 0) costs[j] = j;
-      else {
-        if (j > 0) {
-          let newValue = costs[j - 1];
-          if (s1.charAt(i - 1) !== s2.charAt(j - 1)) {
-            newValue = Math.min(Math.min(newValue, lastValue), costs[j]) + 1;
-          }
-          costs[j - 1] = lastValue;
-          lastValue = newValue;
-        }
-      }
-    }
-    if (i > 0) costs[s2.length] = lastValue;
-  }
-  return costs[s2.length];
-}
+const unit = document.getElementById("game-title").textContent;
+const questionText = document.getElementById("question-text");
+const keywordsDiv = document.getElementById("keywords");
+const currentNumberSpan = document.getElementById("current-number");
+const audioPlayer = document.getElementById("audio-player");
+const userAudio = document.getElementById("user-audio");
+const startBtn = document.getElementById("start-btn");
+const stopBtn = document.getElementById("stop-btn");
+const proModeBtn = document.getElementById("toggle-pro-mode");
+const completedListSpan = document.getElementById("completed-list");
+const progressFill = document.getElementById("progress-fill");
 
-// 更新進度
-function updateProgress() {
-  const percent = (completedQuestions.length / questions.length) * 100;
-  progressBar.style.width = percent + "%";
-  progressText.textContent = `完成度: ${percent.toFixed(0)}%`;
-}
+const nicknameContainer = document.getElementById("nickname-container");
+const nicknameInput = document.getElementById("nickname-input");
+const startGameBtn = document.getElementById("start-game-btn");
+const gameContainer = document.getElementById("game-container");
 
-// 顯示題目（只顯示關鍵字）
-function loadQuestion(index) {
-  const q = questions[index];
-  questionText.textContent = "關鍵字：" + q.keywords;
+function showQuestion() {
+  const q = questions[currentQuestion];
+  questionText.textContent = q.text;
+  keywordsDiv.textContent = `[${q.keywords}]`;
+  currentNumberSpan.textContent = currentQuestion + 1;
   audioPlayer.src = q.audio;
+  userAudio.classList.add("hidden");
+  userAudio.src = "";
+  questionText.style.visibility = isProMode ? "hidden" : "visible";
+  keywordsDiv.style.visibility = isProMode ? "hidden" : "visible";
 }
-loadQuestion(currentQuestion);
 
-// 播放範例音檔
-playBtn.onclick = () => { audioPlayer.play(); };
+function createQuestionButtons() {
+  const selector = document.getElementById("question-selector");
+  selector.innerHTML = "<strong>題目選擇：</strong>";
+  questions.forEach((_, idx) => {
+    const btn = document.createElement("button");
+    btn.textContent = idx + 1;
+    btn.className = "selector-btn";
+    btn.onclick = () => {
+      stopRecordingIfNeeded();
+      currentQuestion = idx;
+      showQuestion();
+    };
+    selector.appendChild(btn);
+  });
+}
 
-// 錄音 + STT
-let recognition;
-startBtn.onclick = () => {
-  recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-  recognition.lang = "ko-KR"; // 韓語
-  recognition.interimResults = false;
-  recognition.start();
+proModeBtn.onclick = () => {
+  isProMode = !isProMode;
+  questionText.style.visibility = isProMode ? "hidden" : "visible";
+  keywordsDiv.style.visibility = isProMode ? "hidden" : "visible";
+  proModeBtn.textContent = isProMode ? "恢復題目顯示" : "高手模式";
+};
 
-  recognition.onresult = (event) => {
-    const userText = event.results[0][0].transcript;
-    console.log("使用者辨識結果:", userText);
-
-    const q = questions[currentQuestion];
-    const scoreSim = similarity(userText, q.text);
-    console.log("相似度:", scoreSim);
-
-    if (scoreSim >= 0.7) {
-      alert("✅ 匹配度達標！此題完成");
-      if (!completedQuestions.includes(currentQuestion + 1)) {
-        completedQuestions.push(currentQuestion + 1);
-        updateProgress();
-      }
-    } else {
-      alert("❌ 匹配度不足，請再試一次");
-    }
-  };
-
-  recognition.onerror = (event) => {
-    console.error("辨識錯誤:", event.error);
-    alert("語音辨識失敗，請再試一次");
-  };
-
+startBtn.onclick = async () => {
+  stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  const input = audioContext.createMediaStreamSource(stream);
+  recorder = new Recorder(input, { numChannels: 1 });
+  recorder.record();
   startBtn.disabled = true;
   stopBtn.disabled = false;
+
+  // 👉 錄音開始後隱藏題目，但保留關鍵字
+  questionText.style.visibility = "hidden";
 };
 
 stopBtn.onclick = () => {
-  if (recognition) recognition.stop();
+  recorder.stop();
+  stream.getAudioTracks()[0].stop();
+
+  recorder.exportWAV(blob => {
+    userAudio.src = URL.createObjectURL(blob);
+    userAudio.classList.remove("hidden");
+  });
+
   startBtn.disabled = false;
   stopBtn.disabled = true;
+
+  // 👉 錄音結束後恢復顯示題目 (除非高手模式)
+  if (!isProMode) {
+    questionText.style.visibility = "visible";
+  }
+
+  const nickname = nicknameInput.value.trim() || "未輸入";
+  const timeSpent = Math.floor((Date.now() - startTime) / 1000);
+
+  if (!completedQuestions.includes(currentQuestion + 1)) {
+    completedQuestions.push(currentQuestion + 1);
+    updateProgress();
+    const score = (completedQuestions.length / questions.length) * 100;
+    sendToGoogleForm(nickname, unit, score, timeSpent, currentQuestion + 1);
+  }
+};
+
+function stopRecordingIfNeeded() {
+  if (recorder && recorder.recording) {
+    recorder.stop();
+    stream.getAudioTracks()[0].stop();
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+  }
+}
+
+function updateProgress() {
+  completedListSpan.textContent = completedQuestions.length ? completedQuestions.join(",") : "無";
+  const percent = ((completedQuestions.length / questions.length) * 100).toFixed(0);
+  progressFill.style.width = percent + "%";
+  progressFill.textContent = percent + "%";
+}
+
+// Google 表單回傳
+function sendToGoogleForm(nickname, unit, score, time, questionNumber) {
+  const formURL = "https://docs.google.com/forms/d/e/1FAIpQLSdESq5-zNmGUoR1QoQ-CJAQaroQfdNPKxOiSgeiJH4s_64DRg/formResponse";
+  const formData = new FormData();
+  formData.append("entry.1082970818", nickname);
+  formData.append("entry.851626887", unit);
+  formData.append("entry.498226528", score);
+  formData.append("entry.532888754", time);
+  formData.append("entry.1930371772", questionNumber);
+  fetch(formURL, { method: "POST", body: formData, mode: "no-cors" })
+    .then(() => console.log("已送出到 Google 表單！"))
+    .catch(err => console.error("送出失敗：", err));
+}
+
+// 讀取 SheetBest 使用者進度
+async function fetchPreviousProgress(nickname) {
+  const apiUrl = "https://api.sheetbest.com/sheets/35939562-3d48-4fd0-9f49-689667e539f8";
+  const apiKey = "w6rPgNCJ@o3#T#wNUqJr$Wlii53@IvANGznsOWETWo92i#LzHdvW3jj5OELq17-z";
+
+  try {
+    const response = await fetch(apiUrl, { headers: { Authorization: `Bearer ${apiKey}` } });
+    const data = await response.json();
+
+    const userRecords = data.filter(row => row.nickname === nickname);
+    const completedSet = new Set();
+    userRecords.forEach(row => {
+      if (row.questionNumber) completedSet.add(parseInt(row.questionNumber));
+    });
+
+    completedQuestions = Array.from(completedSet).sort((a,b)=>a-b);
+    updateProgress();
+
+  } catch (err) {
+    console.error("讀取先前進度失敗:", err);
+  }
+}
+
+// 當使用者輸入暱稱後自動抓取進度
+nicknameInput.onblur = () => {
+  const name = nicknameInput.value.trim();
+  if (name) fetchPreviousProgress(name);
+};
+
+startGameBtn.onclick = () => {
+  if (!nicknameInput.value.trim()) {
+    alert("請輸入您的姓名");
+    return;
+  }
+  nicknameContainer.classList.add("hidden");
+  gameContainer.classList.remove("hidden");
+  startTime = Date.now();
+  showQuestion();
+  createQuestionButtons();
+  updateProgress();
 };
 </script>
 </body>
