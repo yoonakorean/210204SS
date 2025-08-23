@@ -153,37 +153,7 @@ startBtn.onclick = async () => {
   recorder.record();
   startBtn.disabled = true;
   stopBtn.disabled = false;
-
-  // 👉 錄音開始後隱藏題目，但保留關鍵字
   questionText.style.visibility = "hidden";
-};
-
-stopBtn.onclick = () => {
-  recorder.stop();
-  stream.getAudioTracks()[0].stop();
-
-  recorder.exportWAV(blob => {
-    userAudio.src = URL.createObjectURL(blob);
-    userAudio.classList.remove("hidden");
-  });
-
-  startBtn.disabled = false;
-  stopBtn.disabled = true;
-
-  // 👉 錄音結束後恢復顯示題目 (除非高手模式)
-  if (!isProMode) {
-    questionText.style.visibility = "visible";
-  }
-
-  const nickname = nicknameInput.value.trim() || "未輸入";
-  const timeSpent = Math.floor((Date.now() - startTime) / 1000);
-
-  if (!completedQuestions.includes(currentQuestion + 1)) {
-    completedQuestions.push(currentQuestion + 1);
-    updateProgress();
-    const score = (completedQuestions.length / questions.length) * 100;
-    sendToGoogleForm(nickname, unit, score, timeSpent, currentQuestion + 1);
-  }
 };
 
 function stopRecordingIfNeeded() {
@@ -195,6 +165,83 @@ function stopRecordingIfNeeded() {
   }
 }
 
+// 計算文字相似度
+function similarity(s1, s2) {
+  s1 = s1.replace(/\s+/g, "");
+  s2 = s2.replace(/\s+/g, "");
+  const longer = s1.length > s2.length ? s1 : s2;
+  const shorter = s1.length > s2.length ? s2 : s1;
+  const longerLength = longer.length;
+  if (longerLength === 0) return 100;
+  const editDist = levenshtein(longer, shorter);
+  return ((longerLength - editDist) / longerLength) * 100;
+}
+
+function levenshtein(a, b) {
+  const matrix = Array.from({ length: b.length + 1 }, (_, i) => [i]);
+  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      if (b.charAt(i-1) === a.charAt(j-1)) matrix[i][j] = matrix[i-1][j-1];
+      else matrix[i][j] = Math.min(matrix[i-1][j-1]+1, matrix[i][j-1]+1, matrix[i-1][j]+1);
+    }
+  }
+  return matrix[b.length][a.length];
+}
+
+// Web Speech API 辨識錄音
+function recognizeSpeech(callback) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    alert("此瀏覽器不支援語音辨識");
+    return;
+  }
+  const recognition = new SpeechRecognition();
+  recognition.lang = "ko-KR";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    callback(transcript);
+  };
+  recognition.onerror = (event) => {
+    console.error("語音辨識錯誤:", event.error);
+    alert("辨識失敗，請再試一次");
+  };
+  recognition.start();
+}
+
+stopBtn.onclick = () => {
+  recorder.stop();
+  stream.getAudioTracks()[0].stop();
+  recorder.exportWAV(blob => {
+    userAudio.src = URL.createObjectURL(blob);
+    userAudio.classList.remove("hidden");
+  });
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+  if (!isProMode) questionText.style.visibility = "visible";
+
+  const nickname = nicknameInput.value.trim() || "未輸入";
+  const timeSpent = Math.floor((Date.now() - startTime)/1000);
+
+  recognizeSpeech((recognizedText) => {
+    const target = questions[currentQuestion].text;
+    const score = similarity(recognizedText, target);
+    if (score >= 70) {
+      alert(`✅ 通過！相似度 ${score.toFixed(2)}%`);
+      if (!completedQuestions.includes(currentQuestion+1)) {
+        completedQuestions.push(currentQuestion+1);
+        updateProgress();
+        const totalScore = (completedQuestions.length / questions.length) * 100;
+        sendToGoogleForm(nickname, unit, totalScore, timeSpent, currentQuestion+1);
+      }
+    } else {
+      alert(`❌ 未通過，相似度 ${score.toFixed(2)}%，請再試一次！`);
+    }
+  });
+};
+
 function updateProgress() {
   completedListSpan.textContent = completedQuestions.length ? completedQuestions.join(",") : "無";
   const percent = ((completedQuestions.length / questions.length) * 100).toFixed(0);
@@ -202,7 +249,6 @@ function updateProgress() {
   progressFill.textContent = percent + "%";
 }
 
-// Google 表單回傳
 function sendToGoogleForm(nickname, unit, score, time, questionNumber) {
   const formURL = "https://docs.google.com/forms/d/e/1FAIpQLSdESq5-zNmGUoR1QoQ-CJAQaroQfdNPKxOiSgeiJH4s_64DRg/formResponse";
   const formData = new FormData();
@@ -211,45 +257,32 @@ function sendToGoogleForm(nickname, unit, score, time, questionNumber) {
   formData.append("entry.498226528", score);
   formData.append("entry.532888754", time);
   formData.append("entry.1930371772", questionNumber);
-  fetch(formURL, { method: "POST", body: formData, mode: "no-cors" })
-    .then(() => console.log("已送出到 Google 表單！"))
-    .catch(err => console.error("送出失敗：", err));
+  fetch(formURL, { method: "POST", body: formData, mode: "no-cors" });
 }
 
-// 讀取 SheetBest 使用者進度
 async function fetchPreviousProgress(nickname) {
   const apiUrl = "https://api.sheetbest.com/sheets/35939562-3d48-4fd0-9f49-689667e539f8";
   const apiKey = "w6rPgNCJ@o3#T#wNUqJr$Wlii53@IvANGznsOWETWo92i#LzHdvW3jj5OELq17-z";
-
   try {
     const response = await fetch(apiUrl, { headers: { Authorization: `Bearer ${apiKey}` } });
     const data = await response.json();
-
     const userRecords = data.filter(row => row.nickname === nickname);
     const completedSet = new Set();
     userRecords.forEach(row => {
       if (row.questionNumber) completedSet.add(parseInt(row.questionNumber));
     });
-
     completedQuestions = Array.from(completedSet).sort((a,b)=>a-b);
     updateProgress();
-
-  } catch (err) {
-    console.error("讀取先前進度失敗:", err);
-  }
+  } catch(err) { console.error("讀取先前進度失敗:", err); }
 }
 
-// 當使用者輸入暱稱後自動抓取進度
 nicknameInput.onblur = () => {
   const name = nicknameInput.value.trim();
   if (name) fetchPreviousProgress(name);
 };
 
 startGameBtn.onclick = () => {
-  if (!nicknameInput.value.trim()) {
-    alert("請輸入您的姓名");
-    return;
-  }
+  if (!nicknameInput.value.trim()) { alert("請輸入您的姓名"); return; }
   nicknameContainer.classList.add("hidden");
   gameContainer.classList.remove("hidden");
   startTime = Date.now();
