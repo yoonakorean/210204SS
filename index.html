@@ -151,17 +151,20 @@ startBtn.onclick = async () => {
   recorder.record();
   startBtn.disabled = true;
   stopBtn.disabled = false;
+
   questionText.style.visibility = "hidden";
 };
 
 stopBtn.onclick = () => {
   recorder.stop();
   stream.getAudioTracks()[0].stop();
+
   recorder.exportWAV(blob => {
     userAudio.src = URL.createObjectURL(blob);
     userAudio.classList.remove("hidden");
     submitBtn.classList.remove("hidden");
   });
+
   startBtn.disabled = false;
   stopBtn.disabled = true;
   if (!isProMode) questionText.style.visibility = "visible";
@@ -171,37 +174,37 @@ submitBtn.onclick = () => {
   const nickname = nicknameInput.value.trim() || "未輸入";
   const timeSpent = Math.floor((Date.now() - startTime)/1000);
 
+  // 比對中動畫
   let dots = 0;
   matchStatus.textContent = "比對中";
-  submitBtn.disabled = true;
-
-  const loadingInterval = setInterval(() => {
+  const interval = setInterval(() => {
     dots = (dots + 1) % 4;
-    matchStatus.textContent = "比對中" + ".".repeat(dots);
+    matchStatus.textContent = "比對中" + "·".repeat(dots);
   }, 500);
 
-  // 模擬語音轉文字
-  setTimeout(() => {
-    clearInterval(loadingInterval);
-    const recognizedText = questions[currentQuestion].text; // 這裡模擬辨識結果為正確句子
-    const target = questions[currentQuestion].text;
-    const score = similarity(recognizedText, target).toFixed(0);
+  submitBtn.classList.add("hidden");
 
-    if(score >= 70){
-      matchStatus.textContent = `比對成功！相似度 ${score}%`;
-      if(!completedQuestions.includes(currentQuestion+1)){
+  recognizeSpeech((recognizedText) => {
+    clearInterval(interval);
+    const target = questions[currentQuestion].text;
+    const score = similarity(recognizedText, target);
+
+    if (score >= 70) {
+      matchStatus.textContent = `✅ 通過！相似度 ${score.toFixed(2)}%`;
+      if (!completedQuestions.includes(currentQuestion+1)) {
         completedQuestions.push(currentQuestion+1);
         updateProgress();
-        sendToGoogleForm(nickname, unit, score, timeSpent, currentQuestion+1);
+        const totalScore = (completedQuestions.length / questions.length) * 100;
+        sendToGoogleForm(nickname, unit, totalScore, timeSpent, currentQuestion+1);
       }
     } else {
-      matchStatus.textContent = `比對未通過，相似度 ${score}%，請重錄`;
+      matchStatus.textContent = `❌ 未通過，相似度 ${score.toFixed(2)}%，請重新錄音！`;
       userAudio.src = "";
       userAudio.classList.add("hidden");
-      submitBtn.classList.add("hidden");
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
     }
-    submitBtn.disabled = false;
-  }, 2000);
+  });
 };
 
 function stopRecordingIfNeeded() {
@@ -215,13 +218,13 @@ function stopRecordingIfNeeded() {
 
 function updateProgress() {
   completedListSpan.textContent = completedQuestions.length ? completedQuestions.join(",") : "無";
-  const percent = ((completedQuestions.length / questions.length)*100).toFixed(0);
+  const percent = ((completedQuestions.length / questions.length) * 100).toFixed(0);
   progressFill.style.width = percent + "%";
   progressFill.textContent = percent + "%";
 }
 
 // Google 表單回傳
-function sendToGoogleForm(nickname, unit, score, time, questionNumber){
+function sendToGoogleForm(nickname, unit, score, time, questionNumber) {
   const formURL = "https://docs.google.com/forms/d/e/1FAIpQLSdESq5-zNmGUoR1QoQ-CJAQaroQfdNPKxOiSgeiJH4s_64DRg/formResponse";
   const formData = new FormData();
   formData.append("entry.1082970818", nickname);
@@ -229,38 +232,44 @@ function sendToGoogleForm(nickname, unit, score, time, questionNumber){
   formData.append("entry.498226528", score);
   formData.append("entry.532888754", time);
   formData.append("entry.1930371772", questionNumber);
-  fetch(formURL, { method: "POST", body: formData, mode: "no-cors" });
+  fetch(formURL, { method: "POST", body: formData, mode: "no-cors" })
+    .then(() => console.log("已送出到 Google 表單！"))
+    .catch(err => console.error("送出失敗：", err));
 }
 
-// Levenshtein 距離算法
-function levenshtein(a, b) {
-  const matrix = Array(a.length+1).fill(null).map(()=>Array(b.length+1).fill(0));
-  for(let i=0;i<=a.length;i++) matrix[i][0]=i;
-  for(let j=0;j<=b.length;j++) matrix[0][j]=j;
-  for(let i=1;i<=a.length;i++){
-    for(let j=1;j<=b.length;j++){
-      const cost = a[i-1]===b[j-1]?0:1;
-      matrix[i][j] = Math.min(matrix[i-1][j]+1, matrix[i][j-1]+1, matrix[i-1][j-1]+cost);
-    }
+// 讀取 SheetBest 使用者進度
+async function fetchPreviousProgress(nickname) {
+  const apiUrl = "https://api.sheetbest.com/sheets/35939562-3d48-4fd0-9f49-689667e539f8";
+  const apiKey = "w6rPgNCJ@o3#T#wNUqJr$Wlii53@IvANGznsOWETWo92i#LzHdvW3jj5OELq17-z";
+
+  try {
+    const response = await fetch(apiUrl, { headers: { Authorization: `Bearer ${apiKey}` } });
+    const data = await response.json();
+
+    const userRecords = data.filter(row => row.nickname === nickname);
+    const completedSet = new Set();
+    userRecords.forEach(row => {
+      if (row.questionNumber) completedSet.add(parseInt(row.questionNumber));
+    });
+
+    completedQuestions = Array.from(completedSet).sort((a,b)=>a-b);
+    updateProgress();
+
+  } catch (err) {
+    console.error("讀取先前進度失敗:", err);
   }
-  return matrix[a.length][b.length];
-}
-function similarity(a,b){
-  if(!a||!b)return 0;
-  a=a.trim().toLowerCase();
-  b=b.trim().toLowerCase();
-  const distance = levenshtein(a,b);
-  const maxLen = Math.max(a.length,b.length);
-  return ((1-distance/maxLen)*100);
 }
 
-// 當使用者輸入暱稱後自動抓取進度（可選用）
 nicknameInput.onblur = () => {
-  // fetchPreviousProgress(nicknameInput.value.trim());
+  const name = nicknameInput.value.trim();
+  if (name) fetchPreviousProgress(name);
 };
 
 startGameBtn.onclick = () => {
-  if(!nicknameInput.value.trim()){ alert("請輸入您的姓名"); return; }
+  if (!nicknameInput.value.trim()) {
+    alert("請輸入您的姓名");
+    return;
+  }
   nicknameContainer.classList.add("hidden");
   gameContainer.classList.remove("hidden");
   startTime = Date.now();
@@ -268,6 +277,26 @@ startGameBtn.onclick = () => {
   createQuestionButtons();
   updateProgress();
 };
+
+// 模擬相似度函數
+function similarity(a, b) {
+  if (!a || !b) return 0;
+  a = a.toLowerCase(); b = b.toLowerCase();
+  let same = 0;
+  const minLen = Math.min(a.length, b.length);
+  for (let i=0;i<minLen;i++) if (a[i]===b[i]) same++;
+  return (same / b.length) * 100;
+}
+
+// 模擬語音辨識
+function recognizeSpeech(callback) {
+  // 這裡用 setTimeout 模擬辨識時間
+  setTimeout(() => {
+    // 暫時隨機回傳 target 或其他文字
+    const random = Math.random();
+    callback(random>0.5 ? questions[currentQuestion].text : "隨機錯誤結果");
+  }, 2000); // 模擬 2 秒比對
+}
 </script>
 </body>
 </html>
