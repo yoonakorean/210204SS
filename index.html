@@ -14,6 +14,7 @@ button { padding: 10px 20px; font-size: 16px; border-radius: 8px; border: 1px so
 button:hover { background-color: #4a90e2; color: #fff; }
 .selector-btn { width: 40px; height: 40px; margin: 5px; padding: 0; border-radius: 50%; }
 .hidden { display: none; }
+.audio-player-container { margin: 10px 0; }
 audio { width: 100%; max-width: 500px; margin: 0 auto; display: block; }
 .question-text { font-size: 20px; margin-bottom: 10px; font-weight: bold; }
 .keywords { font-size: 20px; margin-bottom: 10px; }
@@ -22,6 +23,7 @@ audio { width: 100%; max-width: 500px; margin: 0 auto; display: block; }
 #progress-container { margin-top: 15px; font-size: 16px; }
 #progress-bar { width: 100%; background-color: #eee; border-radius: 10px; overflow: hidden; height: 25px; margin-top: 5px; }
 #progress-fill { height: 100%; width: 0%; background-color: #4a90e2; text-align: center; color: #fff; line-height: 25px; font-weight: bold; transition: width 0.3s; }
+.completed { background-color: #4caf50; color: #fff; }
 </style>
 </head>
 <body>
@@ -87,7 +89,8 @@ let recorder, audioContext, stream;
 let startTime = Date.now();
 let completedQuestions = [];
 
-const unit = document.getElementById("game-title").textContent;
+const unit = "21-2-4 句子跟讀挑戰";
+
 const questionText = document.getElementById("question-text");
 const keywordsDiv = document.getElementById("keywords");
 const currentNumberSpan = document.getElementById("current-number");
@@ -127,6 +130,7 @@ function createQuestionButtons() {
     const btn = document.createElement("button");
     btn.textContent = idx + 1;
     btn.className = "selector-btn";
+    if (completedQuestions.includes(idx+1)) btn.classList.add("completed");
     btn.onclick = () => {
       stopRecordingIfNeeded();
       currentQuestion = idx;
@@ -174,7 +178,6 @@ submitBtn.onclick = () => {
   const nickname = nicknameInput.value.trim() || "未輸入";
   const timeSpent = Math.floor((Date.now() - startTime)/1000);
 
-  // 比對中動畫
   let dots = 0;
   matchStatus.textContent = "比對中";
   const interval = setInterval(() => {
@@ -194,6 +197,7 @@ submitBtn.onclick = () => {
       if (!completedQuestions.includes(currentQuestion+1)) {
         completedQuestions.push(currentQuestion+1);
         updateProgress();
+        createQuestionButtons();
         const totalScore = (completedQuestions.length / questions.length) * 100;
         sendToGoogleForm(nickname, unit, totalScore, timeSpent, currentQuestion+1);
       }
@@ -223,7 +227,6 @@ function updateProgress() {
   progressFill.textContent = percent + "%";
 }
 
-// Google 表單回傳
 function sendToGoogleForm(nickname, unit, score, time, questionNumber) {
   const formURL = "https://docs.google.com/forms/d/e/1FAIpQLSdESq5-zNmGUoR1QoQ-CJAQaroQfdNPKxOiSgeiJH4s_64DRg/formResponse";
   const formData = new FormData();
@@ -237,7 +240,6 @@ function sendToGoogleForm(nickname, unit, score, time, questionNumber) {
     .catch(err => console.error("送出失敗：", err));
 }
 
-// 讀取 SheetBest 使用者進度
 async function fetchPreviousProgress(nickname) {
   const apiUrl = "https://api.sheetbest.com/sheets/35939562-3d48-4fd0-9f49-689667e539f8";
   const apiKey = "w6rPgNCJ@o3#T#wNUqJr$Wlii53@IvANGznsOWETWo92i#LzHdvW3jj5OELq17-z";
@@ -246,7 +248,7 @@ async function fetchPreviousProgress(nickname) {
     const response = await fetch(apiUrl, { headers: { Authorization: `Bearer ${apiKey}` } });
     const data = await response.json();
 
-    const userRecords = data.filter(row => row.nickname === nickname);
+    const userRecords = data.filter(row => row.nickname === nickname && row.unit === unit);
     const completedSet = new Set();
     userRecords.forEach(row => {
       if (row.questionNumber) completedSet.add(parseInt(row.questionNumber));
@@ -278,7 +280,6 @@ startGameBtn.onclick = () => {
   updateProgress();
 };
 
-// 模擬相似度函數
 function similarity(a, b) {
   if (!a || !b) return 0;
   a = a.toLowerCase(); b = b.toLowerCase();
@@ -288,14 +289,11 @@ function similarity(a, b) {
   return (same / b.length) * 100;
 }
 
-// 模擬語音辨識
 function recognizeSpeech(callback) {
-  // 這裡用 setTimeout 模擬辨識時間
   setTimeout(() => {
-    // 暫時隨機回傳 target 或其他文字
     const random = Math.random();
     callback(random>0.5 ? questions[currentQuestion].text : "隨機錯誤結果");
-  }, 2000); // 模擬 2 秒比對
+  }, 2000);
 }
 </script>
 </body>
